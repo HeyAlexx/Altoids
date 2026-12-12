@@ -1,5 +1,5 @@
-# Altoidss — CONTEXTO
-Actualización: 2026-12-11, America/Costa_Rica.
+# Altoids — CONTEXTO
+Actualización: 2026-12-12, America/Costa_Rica.
 
 ## Continuación rápida
 Gestor de catálogo audiovisual con PHP, HTML/CSS/JavaScript, persistencia JSON y herramientas Python. Reutilizar arquitectura, servicios, pruebas y dependencias existentes. No se propone cambiar el stack.
@@ -31,3 +31,6 @@ A precede a otra instalación; B precede a migraciones de identidad o relaciones
 Barrido estático de documentación, comprobante, inventario de fuente y coherencia JSON. No se repitieron suites de aplicación, CI completo, recuperación real, acceso HTTPS externo ni OAuth/sincronización.
 Git HEAD de una instalación conservada no identifica por sí solo el release instalado. Consultar el comprobante y las fuentes actuales.
 Siguiente acción propuesta: preparar el candidato A con el menor cambio y una regresión que reproduzca el problema.
+
+## Nombre del repositorio
+Desde el 2026-12-12: https://github.com/HeyAlexx/Altoids (antes HeyAlexx/Aplication). Las nuevas clonaciones usan Altoids; las rutas de instalaciones existentes se conservan.
