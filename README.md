@@ -43,8 +43,8 @@ Altoidss es un gestor de catálogo: no incluye un servicio de streaming ni desca
 Desde una terminal:
 
 ```powershell
-git clone https://github.com/HeyAlexx/Aplication.git
-cd Aplication
+git clone https://github.com/HeyAlexx/Altoids.git
+cd Altoids
 php -S 127.0.0.1:8091 -t . server-router.php
 ```
 
