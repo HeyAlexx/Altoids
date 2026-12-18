@@ -9,6 +9,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from bootstrap_php import extract_verified
+from runtime_spec import allowed_php_version
 
 
 class RuntimeArchiveTests(unittest.TestCase):
@@ -70,6 +71,13 @@ class RuntimeArchiveTests(unittest.TestCase):
             extract_verified(archive, destination, digest)
         self.assertEqual((destination / 'php.exe').read_bytes(), b'existing sentinel')
         self.assertFalse((destination / 'safe.txt').exists())
+
+    def test_allowed_php_version_accepts_same_minor_security_patches_only(self):
+        for accepted in ('8.4.27', '8.4.29', '8.2.35', '8.2.37'):
+            self.assertTrue(allowed_php_version(accepted), accepted)
+        for rejected in ('8.4.26', '8.2.34', '8.2.12', '8.3.30', '8.5.0', '8.4.29-rc1', ''):
+            self.assertFalse(allowed_php_version(rejected), rejected)
+        self.assertTrue(allowed_php_version('8.2.12', allow_legacy=True))
 
 
 if __name__ == '__main__':

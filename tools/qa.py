@@ -15,7 +15,7 @@ import time
 from datetime import datetime, timezone
 
 from prepare_code_release import code_path, read_inside
-from runtime_spec import PHP_VERSION, PHP_COMPATIBILITY_VERSION, PYTHON_VERSION, NODE_VERSION, REQUIRED_PHP_EXTENSIONS
+from runtime_spec import allowed_php_version, PYTHON_VERSION, NODE_VERSION, REQUIRED_PHP_EXTENSIONS
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -145,10 +145,7 @@ def main():
     try:
         php = command('php-profile', [args.php,'-r',"echo json_encode(['version'=>PHP_VERSION,'extensions'=>get_loaded_extensions(),'timezone'=>date_default_timezone_get(),'binary'=>PHP_BINARY,'ini'=>php_ini_loaded_file()],JSON_THROW_ON_ERROR);"], ROOT)
         profile = json.loads(php.stdout)
-        allowed = {PHP_VERSION, PHP_COMPATIBILITY_VERSION}
-        if args.allow_legacy_runtime:
-            allowed.add('8.2.12')
-        if profile['version'] not in allowed or not REQUIRED_PHP_EXTENSIONS <= {name.lower() for name in profile['extensions']}:
+        if not allowed_php_version(profile['version'], args.allow_legacy_runtime) or not REQUIRED_PHP_EXTENSIONS <= {name.lower() for name in profile['extensions']}:
             raise RuntimeError('PHP version or required extensions do not match the reviewed profile.')
         if sys.version.split()[0] != PYTHON_VERSION:
             raise RuntimeError('Use the Python patch version declared in tools/runtime_spec.py.')
