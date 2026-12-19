@@ -62,8 +62,8 @@ def check(app, php):
     inside(bundle, 'fixture-storage.json')
     executable = shutil.which(str(php)) or str(Path(php).absolute())
     version = subprocess.check_output([executable, '-r', 'echo PHP_VERSION;'], text=True, timeout=15, env=environment()).strip()
-    from runtime_spec import PHP_VERSION, PHP_COMPATIBILITY_VERSION
-    if version not in {PHP_VERSION, PHP_COMPATIBILITY_VERSION}:
+    from runtime_spec import allowed_php_version
+    if not allowed_php_version(version):
         raise ValueError('Seleccione uno de los PHP fijados y probados en docs/RUNTIME-AND-QA.md.')
     from bootstrap_php import doctor
     profile = doctor(executable, expected_version=version)

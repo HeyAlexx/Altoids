@@ -139,40 +139,71 @@ def install(workspace, plan, approved_commit, scope_from=None):
         report.update(status='CODE_INSTALLED_DATA_UNCHANGED', finishedAt=datetime.now().astimezone().isoformat(),
                       protectedFilesUnchanged=len(manifest['protectedHashes']), packageFiles=len(payloads))
         atomic_json(operation / 'report.json', report)
-    except Exception:
-        report['status'] = 'ROLLING_BACK_CODE_ONLY'
-        atomic_json(operation / 'report.json', report)
-        if identity_payload is not None:
-            current_identity = identity.read(production)
-            if current_identity != previous_identity:
-                if current_identity != identity_payload:
-                    report['status'] = 'MANUAL_RECOVERY_REQUIRED'
-                    atomic_json(operation / 'report.json', report)
-                    raise RuntimeError('Cambio ajeno del comprobante; rollback detenido.')
-                if previous_identity is None:
-                    retained = operation / 'added-files-retained' / identity.RELATIVE_PATH
-                    retained.parent.mkdir(parents=True, exist_ok=True)
-                    if not identity_path.resolve().is_relative_to(production) or not retained.resolve().is_relative_to(operation):
-                        raise RuntimeError('Frontera de recuperación del comprobante inválida.')
-                    os.replace(identity_path, retained)
-                else:
-                    replace_bytes(identity_path, previous_identity)
-        for name in reversed(changed):
-            current = release.read_inside(production, name)
-            if current == originals[name]:
-                continue
-            if current != payloads[name]:
-                report['status'] = 'MANUAL_RECOVERY_REQUIRED'
+    except Exception as install_error:
+        report['installError'] = f'{type(install_error).__name__}: {install_error}'
+        rollback_errors, report_errors = [], []
+
+        def save_report(status):
+            report['status'] = status
+            try:
                 atomic_json(operation / 'report.json', report)
-                raise RuntimeError('Cambio ajeno detectado; no se sobrescribe durante rollback.')
-            if originals[name] is None:
-                retained = operation / 'added-files-retained' / name
-                retained.parent.mkdir(parents=True, exist_ok=True)
-                os.replace(production / name, retained)  # Recoverable move, not deletion.
-            else:
-                replace_bytes(production / name, originals[name])
-        report['status'] = 'CODE_ROLLED_BACK'
-        atomic_json(operation / 'report.json', report)
+            except Exception as error:
+                report_errors.append(f'{type(error).__name__}: {error}')
+
+        save_report('ROLLING_BACK_CODE_ONLY')
+        if identity_payload is not None:
+            try:
+                current_identity = identity.read(production)
+                if current_identity != previous_identity:
+                    if current_identity != identity_payload:
+                        raise RuntimeError('Cambio ajeno del comprobante; rollback detenido.')
+                    if previous_identity is None:
+                        retained = operation / 'added-files-retained' / identity.RELATIVE_PATH
+                        retained.parent.mkdir(parents=True, exist_ok=True)
+                        if not identity_path.resolve().is_relative_to(production) or not retained.resolve().is_relative_to(operation):
+                            raise RuntimeError('Frontera de recuperación del comprobante inválida.')
+                        os.replace(identity_path, retained)
+                    else:
+                        replace_bytes(identity_path, previous_identity)
+                    if identity.read(production) != previous_identity:
+                        raise RuntimeError('No se verificó la restauración del comprobante.')
+            except Exception as error:
+                rollback_errors.append(f'{identity.RELATIVE_PATH}: {type(error).__name__}: {error}')
+        for name in reversed(changed):
+            try:
+                current = release.read_inside(production, name)
+                if current == originals[name]:
+                    continue
+                if current != payloads[name]:
+                    raise RuntimeError('Cambio ajeno detectado; no se sobrescribe durante rollback.')
+                if originals[name] is None:
+                    retained = operation / 'added-files-retained' / name
+                    retained.parent.mkdir(parents=True, exist_ok=True)
+                    if not (production / name).resolve().is_relative_to(production) or not retained.resolve().is_relative_to(operation):
+                        raise RuntimeError('Frontera de recuperación inválida.')
+                    os.replace(production / name, retained)  # Recoverable move, not deletion.
+                else:
+                    replace_bytes(production / name, originals[name])
+                if release.read_inside(production, name) != originals[name]:
+                    raise RuntimeError('No se verificó la restauración de código.')
+            except Exception as error:
+                rollback_errors.append(f'{name}: {type(error).__name__}: {error}')
+        if rollback_errors:
+            report['rollbackErrors'] = rollback_errors
+            if report_errors:
+                report['reportErrors'] = report_errors
+            save_report('MANUAL_RECOVERY_REQUIRED')
+            details = (f'Rollback incompleto (MANUAL_RECOVERY_REQUIRED). '
+                       f'Error original: {report["installError"]}. '
+                       f'Errores de restauración: {"; ".join(rollback_errors)}')
+            if report_errors:
+                details += f'. Errores de informe: {"; ".join(report_errors)}'
+            raise RuntimeError(details) from install_error
+        if report_errors:
+            report['reportErrors'] = report_errors
+        save_report('CODE_ROLLED_BACK')
+        if report_errors:
+            install_error.add_note('Código revertido; falló escritura de report.json: ' + '; '.join(report_errors))
         raise
     return report
 
